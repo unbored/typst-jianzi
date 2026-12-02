@@ -6,3 +6,4 @@
 /build/
 /vcpkg_installed/
 .vscode/
+/CMakeUserPresets.json

@@ -1,0 +1,37 @@
+cmake_minimum_required(VERSION 3.21)
+include("${CMAKE_CURRENT_LIST_DIR}/../cmake/fallback-fonts.cmake")
+
+if(DEFINED INVALID_FONTS)
+  set(JIANZI_FALLBACK_FONTS_probe "${INVALID_FONTS}")
+  jianzi_style_fonts(probe generated)
+  message(FATAL_ERROR "Invalid fonts unexpectedly accepted")
+endif()
+
+set(JIANZI_FALLBACK_FONTS_DEFAULT "Example Serif;Alternate Serif")
+jianzi_style_fonts(future generated)
+set(expected "  \"future\": (\n    \"Example Serif\",\n    \"Alternate Serif\",\n  ),\n")
+if(NOT generated STREQUAL expected)
+  message(FATAL_ERROR "A new style did not inherit the generic fonts")
+endif()
+
+set(JIANZI_FALLBACK_FONTS_future "Custom Font")
+jianzi_style_fonts(future generated)
+set(expected "  \"future\": (\n    \"Custom Font\",\n  ),\n")
+if(NOT generated STREQUAL expected)
+  message(FATAL_ERROR "A style-specific override was ignored")
+endif()
+
+set(JIANZI_FALLBACK_FONTS_future "Quoted \"Font\"\\Name")
+jianzi_style_fonts(future generated)
+set(expected "  \"future\": (\n    \"Quoted \\\"Font\\\"\\\\Name\",\n  ),\n")
+if(NOT generated STREQUAL expected)
+  message(FATAL_ERROR "A font name was not escaped for Typst")
+endif()
+
+foreach(invalid IN ITEMS "" "   ")
+  execute_process(COMMAND "${CMAKE_COMMAND}" "-DINVALID_FONTS=${invalid}" -P "${CMAKE_CURRENT_LIST_FILE}"
+    RESULT_VARIABLE status OUTPUT_VARIABLE output ERROR_VARIABLE error)
+  if(status EQUAL 0 OR NOT "${output}${error}" MATCHES "must contain at least one font|contains an empty font name")
+    message(FATAL_ERROR "Expected invalid font configuration failure: ${output}${error}")
+  endif()
+endforeach()

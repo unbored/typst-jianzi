@@ -1,3 +1,6 @@
 // Generated from the bundled CBOR directory by CMake. Do not edit.
 #let bundled-styles = (
 @style_names@)
+
+#let bundled-fallback-fonts = (
+@style_fonts@)

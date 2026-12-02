@@ -25,7 +25,14 @@
   assert(str(result.svg).contains("M "))
   assert.eq(instance.render_natural(bytes(input)), instance.render_natural(bytes(input)))
 }
-#let overhanging = render("散勾一")
+#let overhanging-library = library
+#{
+  overhanging-library.layout.glyph_normalization.translate_x += 2
+  overhanging-library.layout.glyph_normalization.translate_y -= 2
+}
+#let overhanging-instance = plugin.transition(base.init, cbor.encode(overhanging-library))
+#let overhanging = cbor(overhanging-instance.render_natural(bytes("散勾一")))
+#assert(overhanging.bounds.left < 0)
 #assert(overhanging.bounds.top + overhanging.bounds.height > 1)
 #assert(not str(overhanging.svg).contains("viewBox=\"0 0 1 1\""))
 // Two independent transitions from the same base must not share state.

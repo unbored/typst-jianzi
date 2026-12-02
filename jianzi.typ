@@ -1,19 +1,23 @@
-#import "assets/styles.typ": bundled-styles
+#import "assets/styles.typ": bundled-styles, bundled-fallback-fonts
 #import "track.typ": make-track
 
-#let recommended-fallback-fonts = (
-  "Kaiti TC", "Kaiti SC", "STKaiti", "KaiTi",
-)
+#let recommended-fallback-fonts = bundled-fallback-fonts.at("kai")
 
-#let initialize-renderer(style: "kai", fallback-fonts: recommended-fallback-fonts) = {
+#let resolve-fallback-fonts(style, fallback-fonts) = {
   assert(type(style) == str, message: "jianzi: style must be a string")
   assert(style in bundled-styles, message: "jianzi: unknown style '" + style + "'")
-  let fonts = if type(fallback-fonts) == str { (fallback-fonts,) } else { fallback-fonts }
+  let configured = if fallback-fonts == auto { bundled-fallback-fonts.at(style) } else { fallback-fonts }
+  let fonts = if type(configured) == str { (configured,) } else { configured }
   assert(type(fonts) == array, message: "jianzi: fallback-fonts must be a font name or array")
   assert(fonts.len() > 0, message: "jianzi: fallback-fonts must not be empty")
   for font in fonts {
     assert(type(font) == str and font.trim() != "", message: "jianzi: invalid fallback font name")
   }
+  fonts
+}
+
+#let initialize-renderer(style: "kai", fallback-fonts: auto) = {
+  let fonts = resolve-fallback-fonts(style, fallback-fonts)
   let base = plugin("assets/jianzinote.wasm")
   let instance = plugin.transition(
     base.init,
@@ -65,13 +69,18 @@
   (render: render, metrics: metrics)
 }
 
-#let init(style: "kai", fallback-fonts: recommended-fallback-fonts) = {
+#let init(style: "kai", fallback-fonts: auto) = {
   initialize-renderer(style: style, fallback-fonts: fallback-fonts).render
 }
 
 // The track adapter reuses the same initialized renderer as the single-item API.
-#let init-track(style: "kai", fallback-fonts: recommended-fallback-fonts, height: 2em) = {
+#let init-track(style: "kai", fallback-fonts: auto, height: 2em) = {
   assert(type(height) == length, message: "jianzi: track height must be a length")
   let renderer = initialize-renderer(style: style, fallback-fonts: fallback-fonts)
-  (..make-track(renderer.render, renderer.metrics.descent), height: height, gap: 0em)
+  // Include natural:true annotation-only alias names here. The core excludes
+  // those records from replacement and natural-token candidates.
+  let library = cbor("assets/libraries/" + style + ".cbor")
+  let names = (library.glyphs.keys() + library.at("aliases", default: ()).map(entry => entry.alias))
+    .dedup().filter(name => name != "").sorted(key: name => -name.len())
+  (..make-track(renderer.render, renderer.metrics.descent, names: names), height: height, gap: 0em)
 }

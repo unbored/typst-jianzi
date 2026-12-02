@@ -32,6 +32,8 @@ if(NOT EXISTS "${JIANZI_LIBRARY_DIR}/kai.cbor")
   message(FATAL_ERROR "kai.cbor is required in JIANZI_LIBRARY_DIR (${JIANZI_LIBRARY_DIR}).")
 endif()
 set(style_names "")
+set(style_fonts "")
+include(cmake/fallback-fonts.cmake)
 set(staged_libraries "")
 foreach(library IN LISTS libraries)
   get_filename_component(style "${library}" NAME_WE)
@@ -39,6 +41,8 @@ foreach(library IN LISTS libraries)
     message(FATAL_ERROR "Invalid style filename: ${style}; use lowercase ASCII names.")
   endif()
   string(APPEND style_names "  \"${style}\",\n")
+  jianzi_style_fonts("${style}" font_entry)
+  string(APPEND style_fonts "${font_entry}")
   set(destination "${CMAKE_SOURCE_DIR}/assets/libraries/${style}.cbor")
   if(NOT library STREQUAL destination)
     add_custom_command(OUTPUT "${destination}"
@@ -54,12 +58,15 @@ add_custom_target(jianzi-assets ALL DEPENDS ${staged_libraries})
 option(JIANZI_BUILD_TESTS "Enable Typst integration tests" ON)
 if(JIANZI_BUILD_TESTS AND TYPST_EXECUTABLE)
   enable_testing()
-  foreach(test IN ITEMS abi smoke nine-grid track)
+  add_test(NAME style-font-configuration COMMAND ${CMAKE_COMMAND} -P "${CMAKE_SOURCE_DIR}/tests/style-fonts.cmake")
+  foreach(test IN ITEMS abi smoke nine-grid track fallback-fonts natural)
     add_test(NAME ${test} COMMAND "${TYPST_EXECUTABLE}" compile --root "${CMAKE_SOURCE_DIR}"
       "${CMAKE_SOURCE_DIR}/tests/${test}.typ" "${CMAKE_BINARY_DIR}/${test}.pdf")
   endforeach()
   foreach(case IN ITEMS uninitialized invalid-cbor invalid-utf8 nul invalid-formula unknown-style invalid-fonts reinit
-      track-five track-reference track-empty track-comma track-unclosed track-nesting track-placeholder track-old-braces)
+      track-five track-reference track-empty track-comma track-unclosed track-nesting track-placeholder track-old-braces
+      track-leading-period track-skipped-period track-space track-comma-leading track-comma-trailing track-mismatched
+      track-quote track-empty-quote alias-empty alias-natural-target alias-natural-type)
     add_test(NAME error-${case} COMMAND ${CMAKE_COMMAND}
       "-DTYPST=${TYPST_EXECUTABLE}" "-DROOT=${CMAKE_SOURCE_DIR}" "-DBUILD=${CMAKE_BINARY_DIR}"
       "-DCASE=${case}" -P "${CMAKE_SOURCE_DIR}/cmake/expect-error.cmake")
